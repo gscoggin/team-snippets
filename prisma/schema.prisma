@@ -1,0 +1,120 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model TeamMember {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Integration fields
+  slackUserId   String?
+  googleChatId  String?
+  
+  // Relations
+  snippets      Snippet[]
+  
+  @@index([email])
+}
+
+model Snippet {
+  id            String   @id @default(cuid())
+  teamMemberId  String
+  weekStartDate DateTime // Monday of the week this snippet is for
+  submittedAt   DateTime @default(now())
+  
+  // Snippet content
+  planned       String   // What I planned to get done
+  accomplished  String   // What I got done
+  needsHelp     String   // What I need help with
+  anythingElse  String?  // Anything else
+  
+  // Metadata
+  wordCount     Int
+  submittedLate Boolean  @default(false)
+  
+  // Relations
+  teamMember    TeamMember @relation(fields: [teamMemberId], references: [id])
+  
+  @@unique([teamMemberId, weekStartDate])
+  @@index([weekStartDate])
+  @@index([teamMemberId])
+  @@index([submittedAt])
+}
+
+model Configuration {
+  id                      String   @id @default(cuid())
+  key                     String   @unique
+  value                   String
+  
+  // Scheduling
+  deadlineDay             String   @default("friday") // day of week
+  deadlineHour            Int      @default(17) // hour (24h format)
+  deadlineTimezone        String   @default("America/New_York")
+  
+  // Reminders
+  reminderDaysBefore      String   @default("[2,1]") // JSON array of days before deadline
+  reminderHour            Int      @default(9)
+  
+  // Email settings
+  summaryEmailRecipients  String   // JSON array of emails
+  summarySendDay          String   @default("monday") // day after deadline
+  
+  // Feature flags
+  pauseSystem             Boolean  @default(false)
+  enableSlackReminders    Boolean  @default(false)
+  enableGoogleChatReminders Boolean @default(false)
+  enableGoogleSheetsSync  Boolean  @default(false)
+  enableGoogleGroupsSync  Boolean  @default(false)
+  
+  // Integration IDs
+  googleSheetsId          String?
+  googleGroupEmail        String?
+  slackChannelId          String?
+  googleChatWebhookUrl    String?
+  
+  updatedAt               DateTime @updatedAt
+}
+
+model ReminderLog {
+  id            String   @id @default(cuid())
+  teamMemberId  String?
+  weekStartDate DateTime
+  sentAt        DateTime @default(now())
+  channel       String   // "email" | "slack" | "google_chat"
+  status        String   // "sent" | "failed"
+  errorMessage  String?
+  
+  @@index([weekStartDate])
+  @@index([teamMemberId])
+}
+
+model Analytics {
+  id            String   @id @default(cuid())
+  weekStartDate DateTime
+  generatedAt   DateTime @default(now())
+  
+  // Metrics
+  totalMembers      Int
+  submissionsReceived Int
+  submissionsOnTime  Int
+  averageWordCount   Float
+  helpRequestCount   Int
+  commonThemes       String // JSON array
+  topAccomplishments String // JSON array
+  
+  @@unique([weekStartDate])
+  @@index([weekStartDate])
+}
+
